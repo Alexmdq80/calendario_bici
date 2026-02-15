@@ -4,6 +4,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const currentMonthEl = document.getElementById('current-month');
     const prevMonthBtn = document.getElementById('prev-month');
     const nextMonthBtn = document.getElementById('next-month');
+    const exportBtn = document.getElementById('export-data');
+    const importBtn = document.getElementById('import-data');
+    const importFileEl = document.getElementById('import-file');
 
     let currentDate = new Date();
     let bikeDays = new Set();
@@ -82,6 +85,48 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     calendarEl.addEventListener('click', handleDayClick);
+
+    exportBtn.addEventListener('click', () => {
+        const data = JSON.stringify(Array.from(bikeDays));
+        const blob = new Blob([data], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'bike-days-backup.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    });
+
+    importBtn.addEventListener('click', () => {
+        importFileEl.click();
+    });
+
+    importFileEl.addEventListener('change', (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const importedData = JSON.parse(e.target.result);
+                if (!Array.isArray(importedData)) {
+                    throw new Error("El archivo no tiene el formato esperado.");
+                }
+                bikeDays = new Set(importedData);
+                saveBikeDays();
+                renderCalendar();
+                alert('Datos importados con éxito.');
+            } catch (error) {
+                alert(`Error al importar el archivo: ${error.message}`);
+            }
+        };
+        reader.readAsText(file);
+        // Reset file input
+        importFileEl.value = '';
+    });
+
 
     // Carga inicial
     loadBikeDays();

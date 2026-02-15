@@ -107,3 +107,30 @@ main {
 .day.bike-day:hover {
     background-color: #218838;
 }
+
+footer {
+    padding: 1rem;
+    background-color: #f7f7f7;
+    border-top: 1px solid var(--border-color);
+}
+
+.data-management {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+}
+
+.data-management button {
+    background-color: #6c757d;
+    color: white;
+    border: none;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: background-color 0.2s;
+}
+
+.data-management button:hover {
+    background-color: #5a6268;
+}
