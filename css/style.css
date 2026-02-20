@@ -98,14 +98,45 @@ main {
     color: white;
 }
 
-.day.bike-day {
-    background-color: #28a745;
+.day.state-verde {
+    background-color: #28a745; /* Green */
     color: white;
     border-color: #218838;
 }
 
-.day.bike-day:hover {
+.day.state-verde:hover {
     background-color: #218838;
+}
+
+.day.state-rojo {
+    background-color: #dc3545; /* Red */
+    color: white;
+    border-color: #c82333;
+}
+
+.day.state-rojo:hover {
+    background-color: #c82333;
+}
+
+.day.state-cruz {
+    background-color: #ffc107; /* Yellow/Orange */
+    color: #333;
+    border-color: #e0a800;
+    position: relative;
+}
+
+.day.state-cruz::before {
+    content: '✖'; /* Cross symbol */
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 1.5em;
+    line-height: 1;
+}
+
+.day.state-cruz:hover {
+    background-color: #e0a800;
 }
 
 footer {

@@ -9,17 +9,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const importFileEl = document.getElementById('import-file');
 
     let currentDate = new Date();
-    let bikeDays = new Set();
+    let dayStates = new Map();
 
-    function loadBikeDays() {
-        const savedDays = localStorage.getItem('bikeDays');
+    function loadDayStates() {
+        const savedDays = localStorage.getItem('dayStates');
         if (savedDays) {
-            bikeDays = new Set(JSON.parse(savedDays));
+            dayStates = new Map(JSON.parse(savedDays));
         }
     }
 
-    function saveBikeDays() {
-        localStorage.setItem('bikeDays', JSON.stringify(Array.from(bikeDays)));
+    function saveDayStates() {
+        localStorage.setItem('dayStates', JSON.stringify(Array.from(dayStates)));
     }
 
     function renderCalendar() {
@@ -48,8 +48,9 @@ document.addEventListener('DOMContentLoaded', () => {
             dayEl.textContent = i;
             dayEl.dataset.date = dayString;
 
-            if (bikeDays.has(dayString)) {
-                dayEl.classList.add('bike-day');
+            const dayState = dayStates.get(dayString);
+            if (dayState) {
+                dayEl.classList.add(`state-${dayState}`);
             }
 
             if (i === 1) {
@@ -64,14 +65,26 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!event.target.classList.contains('day')) return;
 
         const date = event.target.dataset.date;
-        if (bikeDays.has(date)) {
-            bikeDays.delete(date);
-            event.target.classList.remove('bike-day');
+        const currentState = dayStates.get(date) || ''; // '' for neutral
+        const states = ['', 'verde', 'rojo', 'cruz']; // Define the cycle of states
+        const currentIndex = states.indexOf(currentState);
+        const nextIndex = (currentIndex + 1) % states.length;
+        const nextState = states[nextIndex];
+
+        // Remove existing state classes
+        states.forEach(state => {
+            if (state !== '') {
+                event.target.classList.remove(`state-${state}`);
+            }
+        });
+
+        if (nextState === '') {
+            dayStates.delete(date);
         } else {
-            bikeDays.add(date);
-            event.target.classList.add('bike-day');
+            dayStates.set(date, nextState);
+            event.target.classList.add(`state-${nextState}`);
         }
-        saveBikeDays();
+        saveDayStates();
     }
 
     prevMonthBtn.addEventListener('click', () => {
@@ -87,12 +100,12 @@ document.addEventListener('DOMContentLoaded', () => {
     calendarEl.addEventListener('click', handleDayClick);
 
     exportBtn.addEventListener('click', () => {
-        const data = JSON.stringify(Array.from(bikeDays));
+        const data = JSON.stringify(Array.from(dayStates));
         const blob = new Blob([data], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'bike-days-backup.json';
+        a.download = 'bike-calendar-data.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -114,8 +127,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!Array.isArray(importedData)) {
                     throw new Error("El archivo no tiene el formato esperado.");
                 }
-                bikeDays = new Set(importedData);
-                saveBikeDays();
+                dayStates = new Map(importedData);
+                saveDayStates();
                 renderCalendar();
                 alert('Datos importados con éxito.');
             } catch (error) {
@@ -129,6 +142,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     // Carga inicial
-    loadBikeDays();
+    loadDayStates();
     renderCalendar();
 });
