@@ -32,6 +32,31 @@ header {
     background-color: var(--primary-color);
     color: white;
     text-align: center;
+    position: relative;
+}
+
+.auth-section {
+    position: absolute;
+    top: 10px;
+    right: 15px;
+    font-size: 0.8rem;
+}
+
+.auth-section button {
+    background: white;
+    color: var(--primary-color);
+    border: none;
+    padding: 0.3rem 0.6rem;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.75rem;
+    font-weight: bold;
+}
+
+#user-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 
 header h1 {

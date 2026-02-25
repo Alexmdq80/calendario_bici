@@ -5,11 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Calendario de Ciclismo</title>
     <link rel="stylesheet" href="css/style.css">
+    <!-- Supabase JS Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
     <div id="app">
         <header>
+            <div id="auth-section" class="auth-section">
+                <button id="login-btn">Iniciar Sesión</button>
+                <div id="user-info" style="display: none;">
+                    <span id="user-email"></span>
+                    <button id="logout-btn">Cerrar Sesión</button>
+                </div>
+            </div>
             <h1>Calendario de Ciclismo</h1>
             <div class="navigation">
                 <button id="prev-month">&lt; Anterior</button>

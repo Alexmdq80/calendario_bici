@@ -1,5 +1,10 @@
-// Lógica para la aplicación de calendario de ciclismo
-document.addEventListener('DOMContentLoaded', () => {
+// Lógica para la aplicación de calendario de ciclismo con Supabase
+const SUPABASE_URL = 'https://fejzfofnplmiicrmjhqk.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_eXsYBLRXaH3mltSFVbSf0Q_cgdbZF7v';
+
+const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+document.addEventListener('DOMContentLoaded', async () => {
     const calendarEl = document.getElementById('calendar');
     const currentMonthEl = document.getElementById('current-month');
     const prevMonthBtn = document.getElementById('prev-month');
@@ -7,18 +12,93 @@ document.addEventListener('DOMContentLoaded', () => {
     const exportBtn = document.getElementById('export-data');
     const importBtn = document.getElementById('import-data');
     const importFileEl = document.getElementById('import-file');
+    
+    // Auth elements
+    const loginBtn = document.getElementById('login-btn');
+    const logoutBtn = document.getElementById('logout-btn');
+    const userInfo = document.getElementById('user-info');
+    const userEmailSpan = document.getElementById('user-email');
 
     let currentDate = new Date();
     let dayStates = new Map();
+    let currentUser = null;
 
-    function loadDayStates() {
+    // --- Funciones de Supabase ---
+
+    async function checkUser() {
+        if (!supabaseClient) return;
+        const { data: { user } } = await supabaseClient.auth.getUser();
+        currentUser = user;
+        updateAuthUI();
+        if (currentUser) {
+            await loadDayStatesFromCloud();
+            renderCalendar();
+        }
+    }
+
+    function updateAuthUI() {
+        if (currentUser) {
+            loginBtn.style.display = 'none';
+            userInfo.style.display = 'flex';
+            userEmailSpan.textContent = currentUser.email;
+        } else {
+            loginBtn.style.display = 'block';
+            userInfo.style.display = 'none';
+        }
+    }
+
+    async function loadDayStatesFromCloud() {
+        if (!currentUser || !supabaseClient) return;
+        
+        const { data, error } = await supabaseClient
+            .from('day_states')
+            .select('date, state')
+            .eq('user_id', currentUser.id);
+
+        if (error) {
+            console.error('Error cargando datos de la nube:', error);
+            return;
+        }
+
+        // Combinar con los datos locales o reemplazarlos
+        if (data) {
+            data.forEach(item => {
+                dayStates.set(item.date, item.state);
+            });
+            saveDayStatesLocal(); // Mantener local storage actualizado
+        }
+    }
+
+    async function saveDayStateToCloud(date, state) {
+        if (!currentUser || !supabaseClient) return;
+
+        if (state === '') {
+            await supabaseClient
+                .from('day_states')
+                .delete()
+                .eq('user_id', currentUser.id)
+                .eq('date', date);
+        } else {
+            await supabaseClient
+                .from('day_states')
+                .upsert({ 
+                    user_id: currentUser.id, 
+                    date: date, 
+                    state: state 
+                }, { onConflict: 'user_id,date' });
+        }
+    }
+
+    // --- Lógica del Calendario ---
+
+    function loadDayStatesLocal() {
         const savedDays = localStorage.getItem('dayStates');
         if (savedDays) {
             dayStates = new Map(JSON.parse(savedDays));
         }
     }
 
-    function saveDayStates() {
+    function saveDayStatesLocal() {
         localStorage.setItem('dayStates', JSON.stringify(Array.from(dayStates)));
     }
 
@@ -61,21 +141,19 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function handleDayClick(event) {
+    async function handleDayClick(event) {
         if (!event.target.classList.contains('day')) return;
 
         const date = event.target.dataset.date;
-        const currentState = dayStates.get(date) || ''; // '' for neutral
-        const states = ['', 'verde', 'rojo', 'cruz']; // Define the cycle of states
+        const currentState = dayStates.get(date) || '';
+        const states = ['', 'verde', 'rojo', 'cruz'];
         const currentIndex = states.indexOf(currentState);
         const nextIndex = (currentIndex + 1) % states.length;
         const nextState = states[nextIndex];
 
-        // Remove existing state classes
+        // UI Feedback inmediato
         states.forEach(state => {
-            if (state !== '') {
-                event.target.classList.remove(`state-${state}`);
-            }
+            if (state !== '') event.target.classList.remove(`state-${state}`);
         });
 
         if (nextState === '') {
@@ -84,8 +162,12 @@ document.addEventListener('DOMContentLoaded', () => {
             dayStates.set(date, nextState);
             event.target.classList.add(`state-${nextState}`);
         }
-        saveDayStates();
+
+        saveDayStatesLocal();
+        await saveDayStateToCloud(date, nextState);
     }
+
+    // --- Event Listeners ---
 
     prevMonthBtn.addEventListener('click', () => {
         currentDate.setMonth(currentDate.getMonth() - 1);
@@ -99,6 +181,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
     calendarEl.addEventListener('click', handleDayClick);
 
+    // Auth Event Listeners
+    loginBtn.addEventListener('click', async () => {
+        const email = prompt("Introduce tu email:");
+        if (!email) return;
+        
+        // Supabase te enviará un email con un enlace mágico para entrar
+        const { error } = await supabaseClient.auth.signInWithOtp({ email });
+        if (error) {
+            alert("Error al iniciar sesión: " + error.message);
+        } else {
+            alert("Revisa tu email para el enlace de acceso.");
+        }
+    });
+
+    logoutBtn.addEventListener('click', async () => {
+        await supabaseClient.auth.signOut();
+        currentUser = null;
+        updateAuthUI();
+        // Opcional: limpiar datos locales al cerrar sesión
+        // dayStates.clear();
+        // saveDayStatesLocal();
+        renderCalendar();
+    });
+
+    // Import/Export (se mantienen como fallback offline)
     exportBtn.addEventListener('click', () => {
         const data = JSON.stringify(Array.from(dayStates));
         const blob = new Blob([data], { type: 'application/json' });
@@ -112,36 +219,30 @@ document.addEventListener('DOMContentLoaded', () => {
         URL.revokeObjectURL(url);
     });
 
-    importBtn.addEventListener('click', () => {
-        importFileEl.click();
-    });
+    importBtn.addEventListener('click', () => importFileEl.click());
 
     importFileEl.addEventListener('change', (event) => {
         const file = event.target.files[0];
         if (!file) return;
-
         const reader = new FileReader();
-        reader.onload = (e) => {
+        reader.onload = async (e) => {
             try {
                 const importedData = JSON.parse(e.target.result);
-                if (!Array.isArray(importedData)) {
-                    throw new Error("El archivo no tiene el formato esperado.");
-                }
                 dayStates = new Map(importedData);
-                saveDayStates();
+                saveDayStatesLocal();
+                // Si está logueado, podríamos subir todo el mapa a la nube aquí
                 renderCalendar();
-                alert('Datos importados con éxito.');
+                alert('Datos importados con éxito localmente.');
             } catch (error) {
-                alert(`Error al importar el archivo: ${error.message}`);
+                alert(`Error al importar: ${error.message}`);
             }
         };
         reader.readAsText(file);
-        // Reset file input
         importFileEl.value = '';
     });
 
-
     // Carga inicial
-    loadDayStates();
+    loadDayStatesLocal();
     renderCalendar();
+    checkUser();
 });
